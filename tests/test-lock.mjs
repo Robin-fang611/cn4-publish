@@ -50,8 +50,8 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 4000));
   release();
   console.log('ACQUIRED');
-} catch {
-  console.log('BUSY');
+} catch (error) {
+  console.log('BUSY:' + (error.code || '') + ':' + String(error.message || error));
 }
 `;
   const conductor = `
@@ -62,6 +62,7 @@ const jobs = Array.from({ length: 6 }, () => new Promise((resolve) => {
   const child = spawn(process.execPath, ['--input-type=module', '-e', worker], { env: { ...process.env, CN4_TEST_START: String(start) } });
   let out = '';
   child.stdout.on('data', (chunk) => { out += chunk; });
+  child.stderr.on('data', (chunk) => { out += chunk; });
   child.on('close', () => resolve(out.trim()));
 }));
 const results = await Promise.all(jobs);
@@ -74,8 +75,8 @@ console.log(JSON.stringify(results));
   });
   eq(result.status, 0, result.stderr);
   const results = JSON.parse(result.stdout.trim());
-  eq(results.filter((item) => item === 'ACQUIRED').length, 1);
-  eq(results.filter((item) => item === 'BUSY').length, 5);
+  eq(results.filter((item) => item === 'ACQUIRED').length, 1, JSON.stringify(results));
+  eq(results.filter((item) => item.startsWith('BUSY')).length, 5, JSON.stringify(results));
 });
 
 await done();
