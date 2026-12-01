@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+*.log
+*.tmp
+*.tmp.*
+.cn4/
+state/
+test-results/
+coverage/
+.env
+.env.*

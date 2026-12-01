@@ -1,0 +1,237 @@
+{
+  "_note": "前 4 个平台是发布引擎读的选择器；其余字段是文案/画幅约束，供 cn4 manifest 校验与智能体改写用。平台改版后用 node scripts/cn4.mjs inspect --platform <id> 重新校准。",
+  "douyin": {
+    "name": "抖音",
+    "home": "https://creator.douyin.com/",
+    "upload": "https://creator.douyin.com/creator-micro/content/upload",
+    "titleSelector": "input[placeholder*='标题'], input[placeholder*='作品标题']",
+    "descSelector": "div[data-placeholder*='简介'], div[contenteditable=true], textarea[placeholder*='简介']",
+    "coverEntry": [
+      "编辑封面",
+      "选择封面",
+      "上传封面",
+      "设置封面"
+    ],
+    "loggedIn": "!location.href.includes('passport') && !/扫码登录|验证码登录|密码登录/.test((document.body?document.body.innerText:'').slice(0,2000)) && /发布作品|作品管理|数据中心|创作中心/.test(document.body?document.body.innerText:'')",
+    "publishNames": [
+      "发布"
+    ],
+    "publishWaitMs": 420000,
+    "successUrl": "content/manage|publish-success|success",
+    "clickRetries": 12,
+    "surface": "video",
+    "aspect": "9:16",
+    "aspectKey": "916",
+    "coverAspect": "9:16（1080×1920）或 3:4",
+    "title": {
+      "maxChars": 30,
+      "note": "输入框上限约 55 字；30 字以上列表页截断，故闸门收在 30。开放平台 API 文档另标 60 字，属不同口径。"
+    },
+    "desc": {
+      "maxChars": 1000,
+      "weighting": "chars",
+      "note": "作品描述 1000 字；前 2 行就是列表摘要，别写满。"
+    },
+    "tags": {
+      "max": 5,
+      "format": "#话题 空格分隔",
+      "note": "发布页话题上限 5 个（多渠道一致口径，官方未公开数字）；实操 3–5 个。"
+    },
+    "aiLabel": {
+      "required": true,
+      "how": "投稿页一级页面「自主声明」→「内容由AI生成」（旧路径：高级设置→发文助手自主声明）；2026-05《抖音内容标识使用规范》要求 AI 特效与第三方 AI 工具生成内容必须标。",
+      "legalBasis": "《人工智能生成合成内容标识办法》2025-09-01 施行；抖音《关于升级AI内容标识功能的公告》"
+    },
+    "voice": {
+      "tone": "口语叙事，一句一行，画面先行；不喊观众",
+      "length": "标题 ≤30 字；正文 3–5 行",
+      "structure": "钩子写事不写问句 → 一件事的细节或数字 → 一句冷静收尾",
+      "cta": "不喊关注、不引导评论；要留动作就留一个具体事实",
+      "emoji": "0–2 个，宁少；不用 😭🤯 类夸张表情"
+    },
+    "rules": [
+      "标题只写这条在讲什么，不写「震惊/必看/99%」，也不把数字塞进标题。",
+      "正文第一句直接是场景或动作，不写「今天聊聊」「随着 AI 发展」。",
+      "一句一行、单句不超 20 字，不靠空行堆版式。",
+      "话题取片中真实出现的人名、工具、地点，不用泛标签凑数。",
+      "含 AI 画面或 AI 配音必须在「自主声明」勾「内容由AI生成」，正文不再解释一遍。",
+      "收尾不总结、不升华，最后一句留给一个动作或一个数字。"
+    ],
+    "confidence": "inferred"
+  },
+  "xiaohongshu": {
+    "name": "小红书",
+    "home": "https://creator.xiaohongshu.com/publish/publish?source=official",
+    "upload": "https://creator.xiaohongshu.com/publish/publish?source=official",
+    "titleSelector": "input[placeholder*='标题'], .title input",
+    "descSelector": "div[contenteditable=true], textarea[placeholder*='正文'], #post-textarea",
+    "coverEntry": [
+      "编辑封面",
+      "设置封面",
+      "上传封面"
+    ],
+    "loggedIn": "!/\\/login/.test(location.href) && /发布笔记|笔记管理/.test(document.body.innerText.slice(0,1500))",
+    "waitMs": 7000,
+    "publishNames": [
+      "发布"
+    ],
+    "publishWaitMs": 300000,
+    "successUrl": "publish/success|note-manager|success",
+    "clickRetries": 6,
+    "computerClick": true,
+    "surface": "text",
+    "aspect": "3:4",
+    "aspectKey": "34",
+    "coverAspect": "3:4（1080×1440）；单图 ≤32MB 且 ≥720×960，全篇同一比例（2026-11-09 后台上传实测）",
+    "title": {
+      "maxChars": 20,
+      "note": "标题上限 20 字（长文同）；手机两行约 18 字，超出被截。"
+    },
+    "desc": {
+      "maxChars": 1000,
+      "weighting": "chars",
+      "note": "正文 1000 字；社区口径建议 600 字内，阅读完成率更高。"
+    },
+    "tags": {
+      "max": 10,
+      "format": "#话题 写在正文末尾",
+      "note": "单篇话题上限 10 个；实操 3–5 个精准词，不堆无关标签。"
+    },
+    "aiLabel": {
+      "required": true,
+      "how": "发布页【设置】→内容类型声明→勾选【笔记含AI合成内容】；未主动声明的，平台检测后补标并限制分发。",
+      "legalBasis": "《人工智能生成合成内容标识办法》；小红书薯管家《关于加强自主标记AI生成合成标识的公告》（2026-02）"
+    },
+    "voice": {
+      "tone": "标题带戏，正文有场景和细节；不卖货、不喊宝子",
+      "length": "标题 ≤20 字；正文 3–6 个短段，150–400 字",
+      "structure": "首句给画面或反差 → 中间讲做法和代价 → 结尾一句自嘲或事实",
+      "cta": "不写「评论区告诉我」；要互动就留一个具体问题或一句可反驳的判断",
+      "emoji": "0–1 个，只用具体物象，不用 ✨🔥 氛围组"
+    },
+    "rules": [
+      "标题 20 字内写戏不写卖点，不出现「保姆级/干货/必看」。",
+      "正文按短段写，每段 1–2 句；第一段给场景，不给结论。",
+      "成本写成具体数字（多少钱、几天、几次失败），不写「效果惊人」。",
+      "配图统一 3:4，首图承担信息不只装饰；图内单行不超过 8 字。",
+      "AI 生图或 AI 生文在【设置】→内容类型声明勾「笔记含AI合成内容」。",
+      "结尾落在具体动作上，不留「你怎么看」。"
+    ],
+    "confidence": "inferred"
+  },
+  "bilibili": {
+    "name": "B站",
+    "home": "https://member.bilibili.com/platform/home",
+    "upload": "https://member.bilibili.com/platform/upload/video/frame",
+    "titleSelector": "input[placeholder*='标题']",
+    "descSelector": "div[contenteditable=true], textarea[placeholder*='简介']",
+    "coverEntry": [
+      "更改封面",
+      "上传封面",
+      "编辑封面"
+    ],
+    "loggedIn": "!location.href.includes('passport') && !/登录/.test(document.title)",
+    "publishNames": [
+      "立即投稿"
+    ],
+    "publishWaitMs": 300000,
+    "successUrl": "upload-manager|archive|success",
+    "clickRetries": 6,
+    "computerClick": true,
+    "surface": "longform",
+    "aspect": "16:9",
+    "aspectKey": "169",
+    "coverAspect": "16:9（1146×717）",
+    "title": {
+      "maxChars": 80,
+      "note": "投稿页标题输入约 6–80 字；官方 UP 主手册建议 ≤25 字，40 字以上列表截断。"
+    },
+    "desc": {
+      "maxChars": 2000,
+      "weighting": "chars",
+      "note": "简介 2000 字上限；前 2 行进搜索结果摘要。"
+    },
+    "tags": {
+      "max": 10,
+      "format": "标签框逐个添加，逗号分隔",
+      "note": "标签 10 个以内；分区为必选项，选错影响分发。"
+    },
+    "aiLabel": {
+      "required": true,
+      "how": "投稿页【创作声明】→勾「含有AI生成内容」（旧文案「该视频使用人工智能合成技术」）；2026 起为 6 类必选标签之一，不选无法投稿。",
+      "legalBasis": "《人工智能生成合成内容标识办法》；哔哩哔哩《关于AI生成内容有序标识的公告》(bilibili.com/opus/1106496554576904197)《关于视频内容标注阶段处置公告》(bilibili.com/opus/1208869908996161576)"
+    },
+    "voice": {
+      "tone": "长标题加制作说明，克制；像给同行看的作品说明",
+      "length": "标题 25–40 字；简介 2–4 行",
+      "structure": "标题＝做了什么＋结果；简介写怎么做的、用了什么、哪里没做好",
+      "cta": "不喊一键三连；想引导就说明哪一段值得看第二遍",
+      "emoji": "不用"
+    },
+    "rules": [
+      "标题按「做了什么＋结果」写，不用「震惊/全网首/封神」。",
+      "竖版 9:16 主稿发 B 站要接受 16:9 留黑边或重剪横版，先定这个再改文案。",
+      "简介写工具、耗时、失败次数，不写心路历程。",
+      "【创作声明】必须选一项：AI 参与选「含有AI生成内容」，纯实拍选「无需标注」。",
+      "分区按内容实质选，标签 10 个以内，不堆热词。",
+      "封面 16:9，标题关键词上封面，字不超过两行。"
+    ],
+    "confidence": "inferred"
+  },
+  "channels": {
+    "name": "视频号",
+    "home": "https://channels.weixin.qq.com/platform",
+    "upload": "https://channels.weixin.qq.com/platform/post/create",
+    "titleSelector": "input[placeholder*='标题'], .post-title input",
+    "descSelector": "div[contenteditable=true], .input-editor",
+    "coverEntry": [
+      "更换封面",
+      "编辑封面"
+    ],
+    "loggedIn": "!/login\\.html/.test(location.href) && !/登录视频号助手/.test(document.body.innerText.slice(0,800))",
+    "waitMs": 7000,
+    "publishNames": [
+      "发表",
+      "发布"
+    ],
+    "publishWaitMs": 300000,
+    "surface": "video",
+    "aspect": "9:16",
+    "aspectKey": "916",
+    "coverAspect": "9:16（1080×1920）",
+    "title": {
+      "maxChars": 16,
+      "note": "「短标题」16 字以内，出现在搜一搜、话题、订阅号消息；描述 >16 字才出现该输入框（视频号官方帮助中心）。"
+    },
+    "desc": {
+      "maxChars": 1000,
+      "weighting": "chars",
+      "note": "描述最多 1000 字（视频号帮助中心）；折叠前只露前 2 行。"
+    },
+    "tags": {
+      "max": null,
+      "format": "#话题 写在描述里",
+      "note": "话题数无公开上限，实操 2–4 个。"
+    },
+    "aiLabel": {
+      "required": true,
+      "how": "视频号助手→内容管理→视频→发表视频，页面底部「视频标注」（或更多设置「创作来源」）勾「内容由AI生成」；含 AI 画面还需画面内前 5 秒文字提示。入口位置按创作者实测，官方未公开路径。",
+      "legalBasis": "《人工智能生成合成内容标识办法》；微信珊瑚安全《关于进一步规范人工智能生成合成内容标识的公告》(mp.weixin.qq.com/s/XPemoV-jUB5wcJHWR6anlA)；2026-05 中央网信办 6 类必选标签要求"
+    },
+    "voice": {
+      "tone": "同抖音口径但更收，像在微信里说话",
+      "length": "短标题 ≤16 字；描述 3–5 行",
+      "structure": "第一句交代这条是什么，再给细节",
+      "cta": "不引导点关注或转发",
+      "emoji": "0 个"
+    },
+    "rules": [
+      "短标题 16 字内写清是什么，不写钩子；写不下就改描述。",
+      "描述沿用抖音版但删掉口语填充词，读起来像发微信。",
+      "「视频标注」必须勾「内容由AI生成」，画面内前 5 秒另加文字提示。",
+      "封面 9:16，第一帧不放纯黑或纯文字。",
+      "别用「第一条视频」「好久没更」式自我指涉开场，订阅者多是熟人，直接进事。"
+    ],
+    "confidence": "verified"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "cn4-publish",
+  "version": "1.1.0",
+  "description": "Publish and audit content on Douyin, Xiaohongshu, Bilibili and WeChat Channels through a persistent Chrome profile.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "cn4": "scripts/cn4.mjs"
+  },
+  "scripts": {
+    "test": "node tests/runs.mjs",
+    "test:browser": "node tests/runs.mjs --browser"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Robin-fang611/cn4-publish.git"
+  },
+  "homepage": "https://github.com/Robin-fang611/cn4-publish#readme",
+  "bugs": {
+    "url": "https://github.com/Robin-fang611/cn4-publish/issues"
+  },
+  "keywords": [
+    "douyin",
+    "xiaohongshu",
+    "bilibili",
+    "wechat-channels",
+    "publishing",
+    "browser-automation",
+    "chrome-devtools-protocol",
+    "agent-skill"
+  ]
+}
