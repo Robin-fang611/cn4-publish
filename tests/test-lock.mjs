@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { test, done, eq, ok } from './_harness.mjs';
 import { acquireLock } from '../scripts/lib/cdp.mjs';
 import { LOCKS, STATE_DIR } from '../scripts/lib/paths.mjs';
 
 const lockFile = path.join(LOCKS, 'test.lock');
 const cdpPath = path.resolve(import.meta.dirname, '../scripts/lib/cdp.mjs');
+const cdpUrl = pathToFileURL(cdpPath).href;
 
 test('锁：活进程占着时第二个进程被拒', () => {
   fs.mkdirSync(LOCKS, { recursive: true });
@@ -42,7 +44,7 @@ test('锁：6 个进程同一时刻抢，只有一个成功', () => {
   fs.mkdirSync(LOCKS, { recursive: true });
   fs.rmSync(lockFile, { force: true });
   const worker = `
-import { acquireLock } from ${JSON.stringify(cdpPath)};
+import { acquireLock } from ${JSON.stringify(cdpUrl)};
 const start = Number(process.env.CN4_TEST_START || 0);
 while (Date.now() < start) {}
 try {
