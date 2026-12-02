@@ -1,13 +1,13 @@
 # cn4-publish
 
+**English** | [简体中文](README.zh-CN.md)
+
 [![tests](https://github.com/Robin-fang611/cn4-publish/actions/workflows/test.yml/badge.svg)](https://github.com/Robin-fang611/cn4-publish/actions/workflows/test.yml)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)](#requirements)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 > Publish and audit content on **Douyin (抖音), Xiaohongshu (小红书), Bilibili (B站) and WeChat Channels (视频号)** through one persistent Chrome profile.
->
-> 中文简介：一个给智能体/命令行用的四平台发布 Skill。默认 dry-run，真发要本地确认令牌；自带登录态保鲜、后台核对和定时抽检。所有 Cookie 只留在本机 Chrome profile，不上传、不联网同步。
 
 `cn4-publish` is a self-contained **agent skill + Node CLI** for creators who publish the same video to four Chinese platforms. The platforms do not offer a usable personal publishing API, so this project drives their web creator backends through the Chrome DevTools Protocol (CDP) using **one supported browser: Google Chrome** with a dedicated profile.
 
