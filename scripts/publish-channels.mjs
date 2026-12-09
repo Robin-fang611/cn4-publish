@@ -492,4 +492,10 @@ main()
     save();
     console.error(`${rec.status === 'uncertain' ? '结果不确定（已点过发表键）' : '致命'}：${error.message}`);
     process.exitCode = 1;
+  })
+  // 强制收尾：CDP 的 WebSocket 等句柄不一定释放，事件循环不空就不会退出。
+  // cn4.mjs 的 runEngine 等子进程的 close 事件，子进程不退 => 父进程挂死 =>
+  // 连跑时后续平台全部停摆（publish-cdp.mjs 末尾同样靠 process.exit 收尾）。
+  .finally(() => {
+    process.exit(process.exitCode || 0);
   });
