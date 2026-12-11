@@ -59,7 +59,16 @@ async function alive() {
 }
 
 async function launch(headless = true) {
-  if (await alive()) return log(`已在运行，复用（端口 ${port()}）`);
+  if (await alive()) {
+    // 扫码登录要看得见：已有的是无头实例时，先存 Cookie、关掉，再以有头重开。
+    // 2026-12-11 修：以前直接复用无头实例，login 打开的标签页看不见，用户扫不了码。
+    const v = await http("/json/version").catch(() => null);
+    const runningHeadless = /HeadlessChrome/i.test(v?.["User-Agent"] || "");
+    if (headless || !runningHeadless) return log(`已在运行，复用（端口 ${port()}）`);
+    log("后台是无头实例，换成可见窗口用于扫码…");
+    await shutdown();
+    for (let i = 0; i < 25 && (await alive()); i++) await sleep(400);
+  }
   fs.mkdirSync(PROFILE, { recursive: true });
   // 上一个进程被回收后可能留下锁文件，清掉再起
   for (const f of fs.readdirSync(PROFILE)) {
@@ -133,6 +142,19 @@ class Page {
     await p.send("Runtime.enable");
     await p.send("DOM.enable");
     return p;
+  }
+  /**
+   * 2026-12-11 加：扫码登录的可见窗口用真实 UA，发布/巡检若用 HeadlessChrome 或另一个版本号，
+   * 抖音会当成换设备并踢掉登录。这里统一成浏览器自己的版本号。
+   */
+  async setUa() {
+    const version = await this.send("Browser.getVersion").catch(() => null);
+    const own = String(version?.userAgent || "").replace("HeadlessChrome", "Chrome");
+    if (!/Chrome\/\d+/.test(own)) return;
+    await this.send("Emulation.setUserAgentOverride", {
+      userAgent: own,
+      acceptLanguage: "zh-CN,zh;q=0.9,en;q=0.8",
+    }).catch(() => {});
   }
   send(method, params = {}) {
     const id = ++this.id;
@@ -792,6 +814,7 @@ async function cmdPost(platform, opts) {
   const tab = await newTab(cfg.upload || cfg.home);
   await sleep(3500);
   const p = await connect(tab);
+  await p.setUa();
 
   const st = path.join(path.dirname(media), `publish-${platform}.json`);
   const rec = { platform, video: media, at: new Date().toISOString(), steps: [] };

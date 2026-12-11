@@ -295,8 +295,12 @@ export async function openTab(port) {
       return result && result.result ? result.result.value : undefined;
     },
     async setUa() {
+      // 2026-12-11 修：以前写死 Chrome 157，扫码登录的可见窗口却是真实版本（CfT 159），
+      // 同一会话出现两套 UA。现在用浏览器自己的版本号，只去掉无头标记，和扫码时一致。
+      const version = await send('Browser.getVersion').catch(() => null);
+      const own = String(version?.userAgent || '').replace('HeadlessChrome', 'Chrome');
       await send('Emulation.setUserAgentOverride', {
-        userAgent: REAL_UA,
+        userAgent: /Chrome\/\d+/.test(own) ? own : REAL_UA,
         acceptLanguage: 'zh-CN,zh;q=0.9,en;q=0.8',
       }).catch(() => {});
     },
