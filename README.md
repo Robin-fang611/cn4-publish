@@ -130,6 +130,7 @@ Only publish content you own the rights to. The tool does not bypass CAPTCHAs, r
 | `verify --pack <dir>` | Read the backend and verify items. |
 | `spotcheck [--days 7] [--limit 3]` | Login, live status and anomaly checks. |
 | `report` | Latest spot-check summary. |
+| `metrics [--platforms a,b] [--days 7]` | Read the metrics time series that every spot-check appends (latest value + delta per item). No browser. |
 | `schedule install\|status\|uninstall` | Install or inspect timers. |
 | `inspect --platform <id>` | Dump form controls when a platform changes. |
 | `version` | Version and resolved paths. |

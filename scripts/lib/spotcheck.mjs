@@ -168,6 +168,24 @@ export async function runSpotcheck({
       addAnomaly(anomalies, 'P1', platform, 'zero_rows', '后台列表解析出 0 行：平台可能改版，或账号下确实没有内容');
     }
 
+    // 后台列表里的每一行都进时间序列，不管登记簿里有没有这条。
+    // 登记簿为空时旧逻辑会丢掉全部数据；有了这一份，data-driven 才有东西可读。
+    for (const row of list.rows || []) {
+      const metrics = row.metrics || null;
+      if (!metrics || !Object.keys(metrics).length) continue;
+      appendObservation({
+        at: nowIso(),
+        source: 'list',
+        pack: null,
+        platform,
+        verdict: 'listed',
+        status: row.status || null,
+        publishedAt: row.publishedAt || null,
+        title: row.title || '',
+        metrics,
+      });
+    }
+
     for (const entry of items) {
       const outcome = platformItem(entry, list);
       const row = {
@@ -201,6 +219,7 @@ export async function runSpotcheck({
       }
       appendObservation({
         at: row.checkedAt,
+        source: 'registry',
         pack: entry.packName,
         platform,
         verdict: outcome.verdict,

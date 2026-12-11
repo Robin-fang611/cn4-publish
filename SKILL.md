@@ -83,9 +83,12 @@ AI 声明由引擎自动完成，dry-run 截图里能看到。
 ```bash
 node cn4.mjs spotcheck --days 7 --limit 3
 node cn4.mjs report
+node cn4.mjs metrics --days 7
 ```
 
 登录失效 P0 → 在架/受限/不见了 P1 → 24h 播放为 0 P2 → 解析失败或 0 行 P1（可能改版）。报告在状态目录 `reports/spotcheck-latest.md`。
+
+每次抽检都把后台列表里每一行的指标写进 `observations.jsonl`（不依赖登记簿）；`metrics` 只读这份时间序列，按内容给最新值和窗口增量，不开浏览器。
 
 ## 跨平台与测试
 

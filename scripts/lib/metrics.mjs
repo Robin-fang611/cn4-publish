@@ -221,12 +221,16 @@ function parseXiaohongshu(text) {
     const dateMatch = /^发布于\s*(\d{4}-\d{1,2}-\d{1,2}\s+\d{1,2}:\d{2})/.exec(all[i]);
     if (!dateMatch) continue;
     const title = all[i - 1] || '';
+    // 未通过/审核中的笔记，状态在标题上一行；正常发布的没有这一行
+    const status = /^(未通过|审核中|仅自己可见|已删除|违规|限流)/.test(all[i - 2] || '') ? all[i - 2] : '已发布';
     const local = new Date(dateMatch[1].replace(/-/g, '/'));
     const pairs = [];
     const values = [];
     for (let j = i + 1; j < all.length && values.length < header.length; j += 1) {
       if (all[j] === '分析详情') break;
       if (/^发布于/.test(all[j])) break;
+      // 「查看修改建议」这类链接夹在数值前面，不占位，否则后面的列整体错一位
+      if (num(all[j]) === null && !isDash(all[j])) continue;
       values.push(all[j]);
     }
     header.forEach((key, index) => {
@@ -235,7 +239,7 @@ function parseXiaohongshu(text) {
     rows.push({
       title,
       publishedAt: Number.isNaN(local.getTime()) ? null : local.toISOString(),
-      status: '已发布',
+      status,
       ...mapMetrics('xiaohongshu', pairs),
     });
   }

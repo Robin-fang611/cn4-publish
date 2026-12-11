@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, done, eq, ok } from './_harness.mjs';
 import { runSpotcheck } from '../scripts/lib/spotcheck.mjs';
-import { saveRegistry, upsertItem } from '../scripts/lib/registry.mjs';
+import { metricsSeries, readObservations, saveRegistry, upsertItem } from '../scripts/lib/registry.mjs';
 import { REPORTS, SPOTCHECKS } from '../scripts/lib/paths.mjs';
 
 function setRegistry(items) {
@@ -116,6 +116,36 @@ test('抓取抛错：P1，不崩', async () => {
   });
   eq(report.summary.severity.P1, 1);
   ok(report.anomalies.some((item) => item.code === 'capture_failed'));
+});
+
+test('空登记簿：后台列表每一行仍写进指标时间序列', async () => {
+  setRegistry([]);
+  const before = readObservations({ source: 'list' }).length;
+  await runSpotcheck({
+    platforms: ['xiaohongshu'],
+    fetchListImpl: async () => ({
+      loginRequired: false,
+      rows: [row({ title: '甲', metrics: { view: 10 } }), row({ title: '乙', metrics: { view: 3 } }), row({ title: '无指标', metrics: {} })],
+    }),
+  });
+  const added = readObservations({ source: 'list' }).slice(before);
+  eq(added.length, 2); // 没有指标的行不写
+  ok(added.every((item) => item.platform === 'xiaohongshu' && item.verdict === 'listed'));
+});
+
+test('指标序列：同一条内容多次观测合并，增量 = 最新 − 最早', () => {
+  const publishedAt = '2026-12-01T10:00:00.000Z';
+  const series = metricsSeries([
+    { at: '2026-12-02T02:00:00Z', platform: 'bilibili', title: '丙', publishedAt, metrics: { view: 10, like: 1 } },
+    { at: '2026-12-02T12:00:00Z', platform: 'bilibili', title: '丙', publishedAt, metrics: { view: 25, like: 3 } },
+    { at: '2026-12-02T12:00:00Z', platform: 'bilibili', title: '丁', publishedAt, metrics: { view: 7 } },
+  ]);
+  eq(series.length, 2);
+  const item = series.find((entry) => entry.title === '丙');
+  eq(item.observations, 2);
+  eq(item.metrics.view, 25);
+  eq(item.delta.view, 15);
+  eq(item.delta.like, 2);
 });
 
 await done();

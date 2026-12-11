@@ -100,6 +100,69 @@ export function appendObservation(row) {
   appendJsonl(OBSERVATIONS, row);
 }
 
+/** 读 observations.jsonl；坏行跳过不抛。 */
+export function readObservations({ platforms = PLATFORM_IDS, days = null, source = null } = {}) {
+  let text = '';
+  try {
+    text = fs.readFileSync(OBSERVATIONS, 'utf8');
+  } catch {
+    return [];
+  }
+  const since = days ? Date.now() - days * 24 * 3600 * 1000 : null;
+  const rows = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!row || !platforms.includes(row.platform)) continue;
+    if (source && row.source !== source) continue;
+    if (since !== null && !(Date.parse(row.at) >= since)) continue;
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * 同一条内容（平台 × 标题 × 发布时间）的多次观测归成一条：最新值 + 窗口内增量。
+ * 后台给的是累计值，增量 = 最新 − 窗口内最早一次。
+ */
+export function metricsSeries(observations) {
+  const groups = new Map();
+  for (const row of observations) {
+    if (!row.metrics) continue;
+    const key = `${row.platform}::${row.title}::${row.publishedAt || ''}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  const items = [];
+  for (const rows of groups.values()) {
+    rows.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    const delta = {};
+    for (const [key, value] of Object.entries(last.metrics)) {
+      const before = first.metrics[key];
+      if (typeof value === 'number' && typeof before === 'number') delta[key] = Number((value - before).toFixed(4));
+    }
+    items.push({
+      platform: last.platform,
+      title: last.title,
+      publishedAt: last.publishedAt || null,
+      status: last.status || null,
+      observations: rows.length,
+      firstAt: first.at,
+      lastAt: last.at,
+      metrics: last.metrics,
+      delta,
+    });
+  }
+  return items.sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0));
+}
+
 export function summary(registry = loadRegistry()) {
   const counts = {};
   for (const item of registry.items) {

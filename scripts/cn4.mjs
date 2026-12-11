@@ -12,7 +12,8 @@
  *   node cn4.mjs publish --pack <包>             默认 dry-run（填好停在发布键前）
  *   node cn4.mjs publish --pack <包> --live --yes  真发
  *   node cn4.mjs verify --pack <包>             后台核对
- *   node cn4.mjs spotcheck [--days 7] [--limit 3] 定期抽检
+ *   node cn4.mjs spotcheck [--days 7] [--limit 3] 定期抽检（同时把后台列表每一行写进指标时间序列）
+ *   node cn4.mjs metrics [--days 7]             读指标时间序列
  *   node cn4.mjs keepalive [--once]             登录态保鲜
  *   node cn4.mjs login --platform douyin        扫码（唯一开窗的步骤）
  *   node cn4.mjs schedule install|status|uninstall
@@ -56,6 +57,8 @@ import {
   entries,
   findBlocking,
   loadRegistry,
+  metricsSeries,
+  readObservations,
   saveRegistry,
   summary as registrySummary,
   upsertItem,
@@ -803,6 +806,33 @@ function reportCommand() {
   console.log(`\n完整报告：${path.join(REPORTS, 'spotcheck-latest.md')}`);
 }
 
+/** 指标时间序列：读 spotcheck 落下的后台列表观测，每条内容一行（最新值 + 窗口增量）。只读，不开浏览器。 */
+function metricsCommand() {
+  const platforms = platformList(opt('platforms'));
+  const days = opt('days') ? parseInt(opt('days'), 10) || null : null;
+  const series = metricsSeries(readObservations({ platforms, days, source: 'list' }));
+  const limit = parseInt(opt('limit', '20'), 10) || 20;
+  if (jsonMode) {
+    console.log(JSON.stringify({ at: nowIso(), days, items: series }, null, 2));
+    return;
+  }
+  if (!series.length) {
+    console.log('还没有指标观测：跑一次 cn4 spotcheck（定时任务每天 10:05 / 20:05 也会写）');
+    return;
+  }
+  const keys = ['impression', 'view', 'like', 'comment', 'favorite', 'share', 'subscribe_delta'];
+  console.log(`cn4 指标 · ${series.length} 条内容${days ? ` · 近 ${days} 天观测` : ''}\n`);
+  for (const item of series.slice(0, limit)) {
+    const bits = keys
+      .filter((key) => item.metrics[key] !== undefined)
+      .map((key) => `${key} ${item.metrics[key]}${item.delta[key] ? `(+${item.delta[key]})` : ''}`);
+    const published = item.publishedAt ? shortTime(item.publishedAt) : '—';
+    const status = item.status && item.status !== '已发布' ? ` [${item.status}]` : '';
+    console.log(`  ${(PLATFORMS[item.platform]?.name || item.platform).padEnd(4)} ${published}  ${String(item.title).slice(0, 24)}${status}`);
+    console.log(`        ${bits.join(' · ')}  · ${item.observations} 次观测`);
+  }
+}
+
 // ── login / selftest / inspect / schedule ─────────────────────────────────
 async function loginCommand() {
   const platform = opt('platform');
@@ -900,6 +930,8 @@ function help() {
   spotcheck [--platforms a,b] [--days 7] [--limit 3] [--all] [--notify]
                                       定期抽检（登录/在架/状态/播放异常）
   report                              最近一次抽检摘要
+  metrics [--platforms a,b] [--days 7] [--limit 20] [--json]
+                                      后台列表指标时间序列（最新值 + 增量，只读）
   schedule install|status|uninstall   launchd 定时任务
   selftest                            Cookie 跨进程持久化自检 + 登录探测
   inspect --platform <id>             打印后台控件（平台改版时校准选择器）
@@ -955,6 +987,9 @@ try {
       break;
     case 'report':
       reportCommand();
+      break;
+    case 'metrics':
+      metricsCommand();
       break;
     case 'schedule':
       scheduleCommand();

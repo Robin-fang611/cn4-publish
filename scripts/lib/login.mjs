@@ -32,16 +32,24 @@ import {
 /**
  * 登录判定：等页面「真的长出内容」，再要求同一个判定连出两次。
  * 视频号是微前端、抖音/小红书会前端跳域，一次判定会骗人（2026-11-18 的教训）。
+ *
+ * 2026-12-11 修：抖音创作者中心先渲染营销页（正文里就带「作品管理」「发布作品」），
+ * 第 6 秒才盖出扫码登录弹窗。3 秒时判「已登录」会连判两次为真，于是假阳性。
+ * 现在先等页面稳定（正文长度连续两次不变），且判真后再隔 2 秒复核一次，
+ * 复核翻假就从头再等。minMs 给单个平台额外的静置时间。
  */
-async function loginProbe(page, expression, waitMs = 25000) {
-  const deadline = Date.now() + waitMs;
+export async function loginProbe(page, expression, waitMs = 25000, { sleepImpl = sleep, now = Date.now, minMs = 2500, reconfirmMs = 2000 } = {}) {
+  const started = now();
+  const deadline = started + waitMs;
   let previous = null;
   let verdict = null;
   let streak = 0;
   let lastHref = '';
   let lastLen = 0;
   let ready = false;
-  while (Date.now() < deadline) {
+  let stableLen = -1;
+  let lenStreak = 0;
+  while (now() < deadline) {
     const raw = await page
       .eval("JSON.stringify({h:location.href,r:document.readyState,len:(document.body?document.body.innerText:'').length,kids:(document.body?document.body.children.length:0)})")
       .catch(() => '');
@@ -53,21 +61,38 @@ async function loginProbe(page, expression, waitMs = 25000) {
       lastHref = String(snap.h || lastHref);
       lastLen = Number(snap.len) || 0;
       ready = snap.r === 'complete' && lastHref !== 'about:blank' && lastLen >= 60 && (snap.kids || 0) >= 2;
+      if (lastLen === stableLen) lenStreak += 1;
+      else lenStreak = 0;
+      stableLen = lastLen;
     }
-    if (!ready) {
+    const settled = ready && lenStreak >= 1 && now() - started >= minMs;
+    if (!settled) {
       previous = null;
       verdict = null;
       streak = 0;
-      await sleep(700);
+      await sleepImpl(700);
       continue;
     }
     const ok = !!(await page.eval(expression).catch(() => false));
+    if (ok && streak >= 1) {
+      // 判真后隔一会儿再看一次：登录墙往往晚于营销页出现
+      await sleepImpl(reconfirmMs);
+      const again = !!(await page.eval(expression).catch(() => false));
+      if (!again) {
+        previous = null;
+        verdict = false;
+        streak = 0;
+        await sleepImpl(700);
+        continue;
+      }
+      return { ok: true, href: lastHref, len: lastLen, ready: true, stable: true };
+    }
     if (previous !== null && ok === previous) streak += 1;
     else streak = 1;
     previous = ok;
     verdict = ok;
     if (streak >= 2) return { ok, href: lastHref, len: lastLen, ready: true, stable: true };
-    await sleep(800);
+    await sleepImpl(800);
   }
   return { ok: verdict === true, href: lastHref, len: lastLen, ready, stable: false };
 }
@@ -82,7 +107,7 @@ export async function probeLogin(platform, { log = () => {} } = {}) {
     await tab.page.send('Page.bringToFront').catch(() => {});
     // 首次冷启动/弱网时 Page.navigate 可能超过 25s；超时也继续判，页面往往已经在了
     await tab.page.navigate(cfg.home, 45000).catch(() => {});
-    const probe = await loginProbe(tab.page, cfg.loggedIn, cfg.waitMs || 25000);
+    const probe = await loginProbe(tab.page, cfg.loggedIn, cfg.waitMs || 25000, { minMs: cfg.probeMinMs ?? 2500 });
     const title = await tab.page.eval('document.title').catch(() => '');
     const note = probe.ok
       ? `已登录 · ${String(title || '').slice(0, 20)}`

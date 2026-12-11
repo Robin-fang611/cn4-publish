@@ -130,6 +130,7 @@ node cn4.mjs verify --pack /path/to/my-pack
 | `verify --pack <dir>` | 读后台核对。 |
 | `spotcheck [--days 7] [--limit 3]` | 登录、在架和异常抽检。 |
 | `report` | 最近一次抽检摘要。 |
+| `metrics [--platforms a,b] [--days 7]` | 读每次抽检追加的指标时间序列（每条内容的最新值和增量），不开浏览器。 |
 | `schedule install\|status\|uninstall` | 安装/查看定时任务。 |
 | `inspect --platform <id>` | 平台改版时打印表单控件。 |
 | `version` | 版本和实际路径。 |
