@@ -82,7 +82,10 @@ async function launch(headless = true) {
     `--user-data-dir=${PROFILE}`,
     "--no-first-run", "--no-default-browser-check",
     "--disable-blink-features=AutomationControlled",
-    "--disable-features=Translate,MediaRouter",
+    // 可见窗口只用于扫码登录。视频号的微信登录框要连本机微信（localhost.weixin.qq.com:140xx）
+    // 识别已登录账号；Chrome 159 的本地网络访问检查会静默拦掉，登录框只显示「加载失败」。
+    // 只在可见窗口关这项检查，后台无头实例保持默认。
+    `--disable-features=Translate,MediaRouter${headless ? "" : ",LocalNetworkAccessChecks"}`,
     "--disable-extensions",
     "--disable-background-networking",
     // WorkBuddy 沙箱里再套 Chrome 沙箱会把渲染进程搞崩（实测 targetCrashed），故关闭；
@@ -361,6 +364,58 @@ async function cmdStatus() {
   if (!wasUp) await shutdown();
 }
 
+/**
+ * 视频号登录框是 open.weixin.qq.com 的跨域 iframe。本机微信在线时，框里显示「微信快捷登录」。
+ * 页面级 eval 进不去跨域 iframe，所以按 frame 的执行上下文逐个找可见的那个按钮点一下。
+ * 返回 clicked / missing。
+ */
+async function clickChannelsQuickLogin() {
+  const list = await http("/json/list");
+  const pages = list.filter((t) => t.type === "page" && /channels\.weixin\.qq\.com\/login/.test(t.url || ""));
+  for (const t of pages) {
+    const ws = new WebSocket(wsUrl(t.webSocketDebuggerUrl));
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+    let id = 0;
+    const pending = new Map();
+    const contexts = [];
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.id && pending.has(m.id)) {
+        const { res, rej } = pending.get(m.id);
+        pending.delete(m.id);
+        m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result);
+      } else if (m.method === "Runtime.executionContextCreated") contexts.push(m.params.context);
+    };
+    const send = (method, params = {}) => new Promise((res, rej) => {
+      const i = ++id;
+      pending.set(i, { res, rej });
+      ws.send(JSON.stringify({ id: i, method, params }));
+      setTimeout(() => { if (pending.has(i)) { pending.delete(i); rej(new Error(`超时 ${method}`)); } }, 10000);
+    });
+    try {
+      await send("Runtime.enable");
+      await sleep(800);
+      for (const c of contexts.filter((x) => /open\.weixin\.qq\.com/.test(x.origin || ""))) {
+        const r = await send("Runtime.evaluate", {
+          contextId: c.id,
+          returnByValue: true,
+          expression: `(() => {
+            const b = [...document.querySelectorAll('button.js_quick_login_btn, button.js_quick_login')]
+              .find((x) => x.getBoundingClientRect().width > 0);
+            if (!b) return 'missing';
+            b.click();
+            return 'clicked';
+          })()`,
+        }).catch(() => null);
+        if (r?.result?.value === "clicked") return "clicked";
+      }
+    } finally {
+      ws.close();
+    }
+  }
+  return "missing";
+}
+
 async function cmdLogin(platform) {
   const cfg = PLATFORMS[platform];
   if (!cfg) throw new Error(`未知平台：${platform}（可选 ${Object.keys(PLATFORMS).join("/")}）`);
@@ -374,12 +429,25 @@ async function cmdLogin(platform) {
     log(`请在 ${wait} 秒内完成登录（扫码/验证码），成功后我会自动关窗口。`);
     const expr = cfg.loggedIn || `!/login|passport\\./i.test(location.href)`;
     const t0 = Date.now();
+    let quickClicked = 0;
+    let lastQuickAt = 0;
     while ((Date.now() - t0) / 1000 < wait) {
       if (await p.eval(expr).catch(() => false)) {
         log(`✓ ${platform} 登录成功，登录态已写入 ${PROFILE}`);
         const shot = path.join(os.tmpdir(), `login-${platform}.png`);
         await p.shot(shot).catch(() => {});
         return;
+      }
+      // 视频号：本机微信已登录时，登录框显示「微信快捷登录」而不是二维码。
+      // 这里代点那个绿色按钮；之后微信客户端会弹「申请使用」，要点「允许」。
+      // 只点一次，等 60 秒没成功再补点，最多 3 次：连点会在微信里叠出好几个弹窗。
+      if (platform === "channels" && quickClicked < 3 && Date.now() - lastQuickAt > 60000) {
+        const hit = await clickChannelsQuickLogin().catch(() => "error");
+        if (hit === "clicked") {
+          quickClicked += 1;
+          lastQuickAt = Date.now();
+          log(`已点「微信快捷登录」（第 ${quickClicked} 次）；微信弹「申请使用」时点「允许」。`);
+        }
       }
       await sleep(2000);
     }

@@ -285,8 +285,15 @@ async function status() {
   }
   console.log(`抽检    ${latest ? `${shortTime(latest.at)} · P0 ${latest.summary.severity.P0} P1 ${latest.summary.severity.P1} P2 ${latest.summary.severity.P2}` : '还没跑过'}`);
   console.log(`定时    ${jobs.map((job) => `${job.label.replace('io.cn4.', '')}:${job.loaded ? '✓' : '·'}`).join(' · ')}`);
-  const problem = login && login.platforms.some((row) => !row.ok);
-  console.log(`\n${problem ? '下一步：cn4 login --platform <掉线的平台>' : '状态正常；发布走 cn4 publish --pack <包>'}`);
+  const failed = login ? login.platforms.filter((row) => !row.ok) : [];
+  // ready === false 是页面没渲染出来、判不了登录，不等于掉线，别让人去扫码
+  const loggedOut = failed.filter((row) => row.ready !== false);
+  const next = loggedOut.length
+    ? `下一步：cn4 login --platform ${loggedOut.map((row) => row.id).join(' --platform ')}`
+    : failed.length
+      ? '下一步：页面没加载出来、判不了登录，过几分钟再跑 cn4 status --live'
+      : '状态正常；发布走 cn4 publish --pack <包>';
+  console.log(`\n${next}`);
 }
 
 // ── keepalive ─────────────────────────────────────────────────────────────

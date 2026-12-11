@@ -11,8 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { ensureChrome, openTab, sleep, releaseChrome, browserInfo } from './cdp.mjs';
-import { browserMode, snapshotCookies, ensureHeadless } from './browser-mode.mjs';
+import { ensureChrome, openTab, sleep, releaseChrome, browserInfo, browserUses } from './cdp.mjs';
+import { browserMode, snapshotCookies, ensureHeadless, shutdownBrowser } from './browser-mode.mjs';
 import { findChrome } from './paths.mjs';
 import { idleSeconds } from './os.mjs';
 import {
@@ -109,10 +109,14 @@ export async function probeLogin(platform, { log = () => {} } = {}) {
     await tab.page.navigate(cfg.home, 45000).catch(() => {});
     const probe = await loginProbe(tab.page, cfg.loggedIn, cfg.waitMs || 25000, { minMs: cfg.probeMinMs ?? 2500 });
     const title = await tab.page.eval('document.title').catch(() => '');
+    // 页面没渲染出来（正文 0 字）时判不了登录，不能报「未登录」：
+    // 12-11 实测长时间运行的浏览器里抖音 JS 会卡在下载中，重启浏览器后 1.8 秒就正常。
     const note = probe.ok
       ? `已登录 · ${String(title || '').slice(0, 20)}`
-      : `未登录${probe.ready ? '' : `（页面未就绪，正文 ${probe.len} 字）`} · ${String(title || '').slice(0, 20)}`;
-    return { platform, ok: probe.ok, href: probe.href, note, stable: probe.stable };
+      : probe.ready
+        ? `未登录 · ${String(title || '').slice(0, 20)}`
+        : `页面没加载出来（正文 ${probe.len} 字），判不了登录 · ${String(title || '').slice(0, 20)}`;
+    return { platform, ok: probe.ok, ready: probe.ready, href: probe.href, note, stable: probe.stable };
   } catch (error) {
     return { platform, ok: false, note: `探测失败：${String(error.message || error).slice(0, 60)}` };
   } finally {
@@ -144,7 +148,7 @@ export async function saveCookieSnapshot(port, { snapshot = snapshotCookies } = 
   return { ok: true, count: cookies.length, previous: Array.isArray(old) ? old.length : 0 };
 }
 
-export async function probeAll(platforms = PLATFORM_IDS, { log = () => {}, snapshot = true } = {}) {
+export async function probeAll(platforms = PLATFORM_IDS, { log = () => {}, snapshot = true, restartOnStall = true } = {}) {
   ensureState();
   let mode;
   try {
@@ -165,14 +169,35 @@ export async function probeAll(platforms = PLATFORM_IDS, { log = () => {}, snaps
   }
   const results = [];
   for (const platform of platforms) {
-    const row = await probeLogin(platform, { log });
+    let row = await probeLogin(platform, { log });
+    // 页面没渲染出来时判不了登录。12-11 实测：浏览器跑久了抖音的 JS 会一直卡在下载中，
+    // 重启浏览器后 1.8 秒就正常。没有别的进程在用浏览器时，存好 Cookie、重启、再测一次。
+    if (!row.ok && row.ready === false && restartOnStall) {
+      const others = browserUses().filter((use) => use.pid !== process.pid);
+      // 结果写进 note：keepalive 跑在 --quiet 下，log 看不到，巡检状态里要能看出重没重测。
+      if (others.length) {
+        const who = others.map((use) => use.label).join('、');
+        log(`${PLATFORMS[platform]?.name || platform} 页面没加载出来；浏览器正被 ${who} 使用，不重启`);
+        row = { ...row, note: `${row.note}（浏览器正被 ${who} 使用，没重启重测）` };
+      } else {
+        log(`${PLATFORMS[platform]?.name || platform} 页面没加载出来，重启浏览器再测一次…`);
+        const info = await browserInfo();
+        if (info?.port) {
+          await saveCookieSnapshot(info.port).catch(() => {});
+          await shutdownBrowser(info.port);
+        }
+        row = await probeLogin(platform, { log });
+        row = { ...row, note: `${row.note}（页面卡住过，已重启浏览器重测）` };
+      }
+    }
     results.push(row);
     log(`${row.ok ? '✅' : '⬜'} ${PLATFORMS[platform]?.name || platform} ${row.note}`);
   }
   let cookies = null;
-  if (snapshot && mode.port) {
+  const live = await browserInfo();
+  if (snapshot && live?.port) {
     try {
-      cookies = await saveCookieSnapshot(mode.port);
+      cookies = await saveCookieSnapshot(live.port);
     } catch (error) {
       cookies = { ok: false, reason: String(error.message || error).slice(0, 120) };
     }
@@ -186,6 +211,7 @@ export async function probeAll(platforms = PLATFORM_IDS, { log = () => {}, snaps
       id: row.platform,
       name: PLATFORMS[row.platform]?.name || row.platform,
       ok: row.ok,
+      ready: row.ready ?? null,
       note: row.note,
       stable: row.stable ?? null,
     })),
