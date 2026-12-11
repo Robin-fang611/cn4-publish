@@ -221,7 +221,8 @@ export async function probeAll(platforms = PLATFORM_IDS, { log = () => {}, snaps
   };
   writeJson(LOGIN_STATE, state);
   // 登录失效也要留审计，不然「巡检说没问题」没法追责
-  logLine('login', `${state.ready}/${state.total} 已登录 · cookies=${cookies?.count ?? '—'}`);
+  const misses = state.platforms.filter((row) => !row.ok).map((row) => `${row.id}：${row.note}`);
+  logLine('login', `${state.ready}/${state.total} 已登录 · cookies=${cookies?.count ?? '—'}${misses.length ? ` · ${misses.join('；')}` : ''}`);
   return state;
 }
 
