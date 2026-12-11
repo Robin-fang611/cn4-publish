@@ -29,7 +29,7 @@ It is deliberately boring about safety: **dry-run by default**, one explicit con
 | Requirement | Notes |
 |---|---|
 | Node.js **22+** | Uses the built-in `WebSocket` and `fetch`. |
-| Google Chrome | The only supported browser. macOS/Windows/Linux paths are auto-detected; set `CN4_CHROME` for custom installs. |
+| Google Chrome | The supported browser. macOS/Windows/Linux paths are auto-detected; set `CN4_CHROME` for custom installs. On macOS, a Chrome for Testing build at `~/.agents/chrome-for-testing/current` is preferred when present (it is not downloaded automatically). |
 | ffmpeg / ffprobe | Optional. Needed for `media` aspect variants and duration matching; publishing still works without it. |
 
 **Linux:** use the official Google Chrome `.deb`/`.rpm` package (`/usr/bin/google-chrome`, `google-chrome-stable` or `/opt/google/chrome/chrome`). Snap and Flatpak builds are **not** supported because their sandboxes do not allow a custom `--user-data-dir`.
@@ -63,7 +63,9 @@ cd "$HOME/.agents/skills/cn4-publish/scripts"
 node cn4.mjs browser status
 ```
 
-The path should point to your system Google Chrome. If it does not, install Chrome or set `CN4_CHROME` to the executable.
+The path should point to your system Google Chrome, or to Chrome for Testing on macOS if you installed it under `~/.agents/chrome-for-testing/current`. If it does not, install Chrome or set `CN4_CHROME` to the executable.
+
+Why Chrome for Testing on macOS: while a headless system Chrome is running, macOS treats Google Chrome as already open and routes Dock clicks and links to the invisible instance. Chrome for Testing is a separate app bundle, so your everyday Chrome is unaffected.
 
 ### 2. Log in once per platform
 

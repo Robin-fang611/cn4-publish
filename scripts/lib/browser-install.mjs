@@ -1,12 +1,15 @@
 /**
- * 唯一浏览器：Google Chrome（系统安装）。
+ * 浏览器：Google Chrome；macOS 上优先用已安装的 Chrome for Testing（不自动下载）。
  *
- * 为什么不再自动下载 Chrome for Testing：
- *   · 同一台机器上两套 Chrome 会有两个 Keychain 条目，macOS 反复弹密码；
- *   · 系统 Chrome 已经授权过钥匙串，复用旧 profile 不会再问；
- *   · Windows / Linux / macOS 都有官方 Chrome，路径自动探测即可。
+ * 为什么 macOS 优先 CfT：
+ *   · 系统 Chrome 无头常驻时，macOS 把 com.google.Chrome 判成「已运行」，
+ *     点 Dock、点链接都会被路由到那个看不见的实例；
+ *   · CfT 是独立 bundle（com.google.chrome.for.testing），互不干扰。
  *
- * 需要离线/企业环境时用 CN4_CHROME 指定同一支 Chrome 的可执行文件。
+ * Keychain 弹窗靠 profile 解决：新 profile 加 --use-mock-keychain（macOS）/
+ * --password-store=basic（Linux）。
+ *
+ * 需要离线/企业环境时用 CN4_CHROME 指定可执行文件。
  */
 import { chromeCandidates, findChrome } from './paths.mjs';
 

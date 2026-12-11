@@ -1,10 +1,21 @@
 ---
 type: 变更记录
 status: active
-updated: 2026-12-01
+updated: 2026-12-11
 ---
 
 # cn4-publish 变更记录
+
+## 未发版 · 2026-12-11
+
+**浏览器**
+
+- macOS 上优先用 `~/.agents/chrome-for-testing/current` 下的 Chrome for Testing，找不到再用系统 Chrome；仍不自动下载。原因：系统 Chrome 无头常驻时，macOS 把 Dock 和链接点击路由到那个看不见的实例。
+- `browser status` / `status` 显示实际用的是 Chrome for Testing 还是 Google Chrome。
+
+**稳定性**
+
+- 视频号引擎尾部强制收尾，修连跑多平台挂死。
 
 ## 1.1.0 · 2026-12-01
 

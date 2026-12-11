@@ -29,7 +29,7 @@
 | 要求 | 说明 |
 |---|---|
 | Node.js **22+** | 使用内置 `WebSocket` 和 `fetch`。 |
-| Google Chrome | 唯一支持的浏览器。macOS/Windows/Linux 自动探测；自定义安装用 `CN4_CHROME`。 |
+| Google Chrome | 支持的浏览器。macOS/Windows/Linux 自动探测；自定义安装用 `CN4_CHROME`。macOS 上如果 `~/.agents/chrome-for-testing/current` 有 Chrome for Testing，会优先用它（不自动下载）。 |
 | ffmpeg / ffprobe | 可选。`media` 画幅变体和时长核对需要；没有也能发布。 |
 
 **Linux：** 只支持官方 Google Chrome `.deb`/`.rpm`（`/usr/bin/google-chrome`、`google-chrome-stable` 或 `/opt/google/chrome/chrome`）。Snap/Flatpak 版不支持，因为沙盒不允许自定义 `--user-data-dir`。
@@ -63,7 +63,9 @@ cd "$HOME/.agents/skills/cn4-publish/scripts"
 node cn4.mjs browser status
 ```
 
-路径应指向系统 Google Chrome。不对就安装 Chrome，或用 `CN4_CHROME` 指定可执行文件。
+路径应指向系统 Google Chrome；macOS 上如果装了 `~/.agents/chrome-for-testing/current`，会指向 Chrome for Testing。不对就安装 Chrome，或用 `CN4_CHROME` 指定可执行文件。
+
+macOS 为什么优先 Chrome for Testing：系统 Chrome 无头常驻时，macOS 会认为 Chrome 已经打开，点 Dock、点链接都会被送到那个看不见的实例。Chrome for Testing 是独立的 App，不影响日常 Chrome。
 
 ### 2. 每个平台登录一次
 

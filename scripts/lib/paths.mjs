@@ -4,7 +4,8 @@
  * 自包含布局（换机器/换用户不用改代码）：
  *   CN4_HOME      默认 ~/.cn4（可用环境变量覆盖）
  *     browser-profile/  登录态专用 profile（存在 ~/.agents/browser-profile 时优先复用它）
- *   唯一浏览器是系统安装的 Google Chrome（macOS/Windows/Linux 自动探测）
+ *   浏览器：macOS 优先用 ~/.agents/chrome-for-testing/current（自动化专用，不与日常 Chrome 抢 Dock/链接），
+ *           找不到再用系统 Google Chrome（macOS/Windows/Linux 自动探测）
  *     state/      登记簿、抽检报告、日志、Cookie 快照
  *
  */
@@ -128,9 +129,8 @@ export function which(bin) {
 }
 
 /**
- * 唯一浏览器：Google Chrome（系统安装）。
- * 三端路径自动探测；CN4_CHROME / CHROME_PATH 可显式覆盖（企业/离线环境）。
- * 不再自动下载第二浏览器：同一套 Chrome 避免 Keychain 反复要密码。
+ * 系统 Google Chrome 的三端候选路径；findChrome 在 macOS 上会先找 Chrome for Testing。
+ * CN4_CHROME / CHROME_PATH 可显式覆盖（企业/离线环境）。
  */
 export function chromeCandidates(platform = process.platform) {
   if (platform === 'darwin') {
@@ -152,6 +152,16 @@ export function chromeCandidates(platform = process.platform) {
 export function findChrome() {
   const explicit = process.env.CN4_CHROME || process.env.CHROME_PATH;
   if (explicit && fs.existsSync(explicit)) return { cmd: explicit, source: 'env' };
+  // 自动化专用 Chrome for Testing（2026-12-11）：系统 Chrome 无头常驻时，macOS 把
+  // com.google.Chrome 判成「已运行」，点 Dock、点链接都会被路由到这个看不见的实例。
+  // CfT 是独立 bundle（com.google.chrome.for.testing，注册为 BackgroundOnly），互不干扰。
+  if (isMac) {
+    const cft = path.join(
+      HOME, '.agents', 'chrome-for-testing', 'current',
+      'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing',
+    );
+    if (fs.existsSync(cft)) return { cmd: cft, source: 'chrome-for-testing' };
+  }
   for (const candidate of chromeCandidates()) {
     if (fs.existsSync(candidate)) return { cmd: candidate, source: 'system' };
   }

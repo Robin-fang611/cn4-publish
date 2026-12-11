@@ -232,7 +232,7 @@ async function browserCommand() {
     console.log(JSON.stringify(status, null, 2));
     return;
   }
-  console.log('唯一浏览器：Google Chrome\n');
+  console.log(`浏览器：${status.source === 'chrome-for-testing' ? 'Chrome for Testing' : 'Google Chrome'}\n`);
   console.log(`  已安装   ${status.installed ? '是' : '否'}`);
     console.log(`  路径     ${status.path || '—'}`);
   if (!status.installed) console.log(`  期望路径 ${status.expectedPath || '—'}`);
@@ -270,7 +270,7 @@ async function status() {
     return;
   }
   console.log('cn4 四平台状态\n');
-  console.log(`浏览器  ${browserInstall.installed ? 'Google Chrome' : '未安装'} · ${browser.running ? `${browser.headless ? '无头' : '有头（异常）'} · 端口 ${browser.port}` : '未运行（按需拉起）'} · profile ${browser.profileExists ? '在' : '缺'} · Cookie 快照 ${browser.cookieSnapshot} 条`);
+  console.log(`浏览器  ${browserInstall.installed ? (browserInstall.source === 'chrome-for-testing' ? 'Chrome for Testing' : 'Google Chrome') : '未安装'} · ${browser.running ? `${browser.headless ? '无头' : '有头（异常）'} · 端口 ${browser.port}` : '未运行（按需拉起）'} · profile ${browser.profileExists ? '在' : '缺'} · Cookie 快照 ${browser.cookieSnapshot} 条`);
   console.log(`登录    ${login ? `${login.ready}/${login.total} · ${shortTime(login.checkedAt)} 检查` : '未检查'}`);
   for (const row of login?.platforms || []) console.log(`        ${row.ok ? '✅' : '⬜'} ${row.name} ${row.note}`);
   console.log(`登记    ${counts.total} 条 · ${Object.entries(counts.counts).map(([key, value]) => `${key} ${value}`).join(' · ') || '空'}`);
